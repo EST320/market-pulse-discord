@@ -47,10 +47,15 @@ jobs:
       # The chart is labelled in Chinese; the runner image ships no CJK font.
       # Skipping the package index refresh saves several seconds when the
       # runner's index is still current.
+      # A hung apt (mirror stall or dpkg lock) used to block the run until the
+      # job timeout, leaving the command "thinking..." for 10 minutes. Cap each
+      # attempt and the whole step so a stall fails fast and the user is told.
       - name: Install Chinese font
+        timeout-minutes: 3
         run: |
-          sudo apt-get install -y -qq fonts-noto-cjk \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk)
+          apt_opts="-y -qq -o Acquire::http::Timeout=20 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=30"
+          timeout 80 sudo apt-get install $apt_opts fonts-noto-cjk \
+            || (timeout 40 sudo apt-get update -qq && timeout 80 sudo apt-get install $apt_opts fonts-noto-cjk)
 
       - name: Install dependencies
         run: pip install -r requirements/market_close.txt
